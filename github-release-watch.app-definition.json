@@ -1,0 +1,7 @@
+{
+  "apiVersion": "puddleworks.dev/app-definition/v1",
+  "kind": "AppDefinition",
+  "extension": "@puddleworks/github-release-watch",
+  "workflow": "@puddleworks/github-release-watch",
+  "settings": []
+}

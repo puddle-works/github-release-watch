@@ -1,0 +1,99 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "3f969962-8174-4aae-9125-fc9feceb0e4a",
+    "title": "Upstream release and activity check",
+    "initialDescription": "Record releases and activity of a repository.\n\nDredge found this in 2 agent sessions (Amp) and suggests a behavior named @puddleworks/github-release-watch. Scores out of 10: swampability 8, fun 4, enterprisiness 6. Both check whether upstream work has shipped..\n\nAmp (2):\n- https://ampcode.com/threads/T-01a1fd6e-e144-7437-9ad6-2f17acab1bbb\n- https://ampcode.com/threads/T-01a1c104-791b-77cc-85b4-878bac9cb91b",
+    "currentProcess": "Done by hand in Amp sessions today. (The commands are left out of this copy.)",
+    "url": "http://127.0.0.1:3002/requests/3f969962-8174-4aae-9125-fc9feceb0e4a"
+  },
+  "specification": {
+    "version": 2,
+    "problemStatement": "To find out whether an upstream project has shipped something, I search its commits and read its GitHub releases page by hand, and nothing records what I saw last time, so I cannot tell what is new.",
+    "desiredOutcome": "A swamp behavior, @puddleworks/github-release-watch, that for a GitHub repository answers its latest release (tag, name, date), its latest tag when there is no release, how many commits are on the default branch since that release, and what is new since the previous check of the same repository. A recipe answers \"has swamp-club/slackwater released\" without calling a model.",
+    "scope": {
+      "in": [
+        "A public or accessible GitHub repository as owner/name, read with gh",
+        "Latest release (tag, name, published date, prerelease or not); the latest tag when there are no releases",
+        "Commits on the default branch since that release or tag, as a count plus the latest commit's date",
+        "A snapshot per repository in swamp data, so a later check lists new releases and tags since the previous one"
+      ],
+      "out": [
+        "Downloading or installing release assets (see #140)",
+        "Watching on a schedule or sending notifications",
+        "Issues, pull requests and stars"
+      ]
+    },
+    "constraints": [
+      "Read-only on GitHub",
+      "Answered without calling any model"
+    ],
+    "assumptions": [
+      "gh is signed in"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "Asked \"has swamp-club/slackwater released\", it answers the latest release's tag and date, or the latest tag, and the commits on the default branch since"
+      },
+      {
+        "id": "AC2",
+        "text": "When the repository has no releases and no tags, the answer is \"No releases or tags yet.\" with the latest commit's date"
+      },
+      {
+        "id": "AC3",
+        "text": "On a second check of the same repository, it lists releases and tags published since the first"
+      },
+      {
+        "id": "AC4",
+        "text": "A repository that does not exist or cannot be read is reported as such"
+      },
+      {
+        "id": "AC5",
+        "text": "It changes nothing on GitHub"
+      }
+    ],
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "has swamp-club/slackwater released",
+          "answer": "The latest release of swamp-club/slackwater with its tag and date (or the latest tag), the commits on the default branch since, and anything new since the last check."
+        },
+        {
+          "phrase": "latest release of puddle-works/puddleworks-capture",
+          "answer": "The same for puddle-works/puddleworks-capture."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "repo",
+          "shape": "repo"
+        }
+      ],
+      "whenEmpty": "No releases or tags yet.",
+      "candidateExtensions": []
+    },
+    "effects": {
+      "kind": "read",
+      "changes": []
+    },
+    "changeSummary": "The second agreed phrase named puddle-works/capture, which does not exist; it now names puddle-works/puddleworks-capture."
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "owner",
+      "email": ""
+    },
+    "agreedAt": "2026-12-22T07:29:02.349Z",
+    "specHash": "0679abb7f56bf629f970dffb86e6201e3487bdffe4eb0486c9f54580ebb7b7b1"
+  },
+  "participants": [
+    {
+      "role": "outcome_owner",
+      "name": "owner",
+      "email": ""
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-12-22T07:29:03.115Z"
+}

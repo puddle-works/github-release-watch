@@ -1,0 +1,35 @@
+id: 430fe524-8a59-4919-baac-800400b5f30d
+name: "@puddleworks/github-release-watch"
+description: "For one GitHub repository, report its latest release (or its latest tag when it has no releases), how many commits are on the default branch since, and which releases and tags are new since the previous check of the same repository."
+version: 1
+tags:
+  puddle: "true"
+  maxReruns: "5"
+  maxWallClock: "30m"
+
+inputs:
+  type: object
+  properties:
+    repo:
+      type: string
+      description: "The GitHub repository to check, as owner/name, such as octocat/hello-world."
+  required:
+    - repo
+
+jobs:
+  - name: main
+    description: "Run github-release-watch once with the user's inputs."
+    dependsOn: []
+    weight: 0
+    steps:
+      - name: run
+        description: "One result per run. The latest release's tag, name and published date: the newest published one, prereleases included and marked, with the latest full release named too when the newest is a prerelease; when there are no releases, the latest tag and its commit's date. The number of commits on the default branch since that release or tag, and the latest commit's date. The releases and tags that are new since the previous check of the same repository, with when that check was; on the first check it says there is no earlier one to compare with. With no releases and no tags: \"No releases or tags yet.\" and the latest commit's date. A repository that does not exist or cannot be read is reported as such, and nothing is recorded for it. Each successful check is kept in swamp data per repository, as the one the next check compares with."
+        dependsOn: []
+        weight: 0
+        allowFailure: false
+        task:
+          type: model_method
+          modelIdOrName: github-release-watch-model
+          methodName: run
+          inputs:
+            repo: ${{ inputs.repo }}
