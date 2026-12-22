@@ -32,6 +32,7 @@ import {
   type Release,
   type Tag,
 } from "./_lib/read.ts";
+import { clean } from "./_lib/text.ts";
 
 /** Settings fixed once per model instance by the builder, not the person running it. */
 export const GlobalArgsSchema = z.object({});
@@ -101,18 +102,6 @@ export type Result = z.infer<typeof ResultSchema>;
 
 /** The most new releases and tags the answer lists; the result has them all. */
 export const MAX_LISTED = 20;
-
-/**
- * Text from GitHub as one line that can't do anything where it is shown: no
- * control, invisible or text-direction characters, no swamp expression, and
- * at most 100 characters.
- */
-function clean(text: string): string {
-  const line = text.replace(/\s+/gu, " ").replace(/[\p{Cc}\p{Cf}]/gu, "")
-    .replaceAll("${{", "$ {{").trim();
-  const chars = [...line];
-  return chars.length > 100 ? `${chars.slice(0, 100).join("")}…` : line;
-}
 
 const day = (date: string) => new Date(date).toISOString().slice(0, 10);
 const minute = (date: string) =>
@@ -261,9 +250,7 @@ function unavailable({ repo, status, reason }: NotRead): Report {
     partial: { releases: false, tags: false },
     text: status === "not-found"
       ? `${repo} does not exist on GitHub, or gh's sign-in can't see it.`
-      : `${repo} can't be read with gh's sign-in. GitHub says: ${
-        clean(reason)
-      }`,
+      : `${repo} can't be read with gh's sign-in. GitHub says: ${reason}`,
   };
 }
 
@@ -293,6 +280,9 @@ export const behaviour = { run };
 
 interface MethodContext {
   globalArgs: GlobalArgs;
+  logger?: {
+    info: (message: string, values: Record<string, unknown>) => void;
+  };
   writeResource: (
     specName: string,
     name: string,
@@ -371,6 +361,9 @@ export const model = {
       description: PURPOSE,
       arguments: RunArgsSchema,
       execute: async (args: RunArgs, context: MethodContext) => {
+        context.logger?.info("Checking {repo}", { repo: clean(args.repo) });
+        // Taken before reading, so what appears meanwhile is dated after it.
+        const checkedAt = new Date().toISOString();
         const seen = await behaviour.run(args, context.globalArgs);
         const ranAt = new Date().toISOString();
         const items: Report[] = [];
@@ -382,7 +375,13 @@ export const model = {
           }
           const store = kept(context, one.id);
           items.push(report(one, await store.read()));
-          keep.push(() => store.write(snapshotOf(one, ranAt)));
+          keep.push(async () => {
+            const handle = await store.write(snapshotOf(one, checkedAt));
+            context.logger?.info("Kept the check of {repo}", {
+              repo: one.repo,
+            });
+            return handle;
+          });
         }
         const result: Result = { args, items, ranAt };
         // The answer first: if it can't be written, what is new stays new.

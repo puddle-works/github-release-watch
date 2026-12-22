@@ -6,7 +6,7 @@
 import { z } from "npm:zod@4";
 import type { Found, Release, Tag } from "./read.ts";
 
-/** What is kept of one check of one repository. */
+/** What is kept of one check of one repository; the lists are in GitHub's order. */
 export const SnapshotSchema = z.object({
   format: z.literal(1),
   id: z.number(),
@@ -15,6 +15,8 @@ export const SnapshotSchema = z.object({
   releases: z.array(
     z.object({ id: z.number(), tag: z.string(), publishedAt: z.string() }),
   ),
+  /** The number of a release seen outside that list: GitHub's own latest. */
+  aside: z.number().nullable(),
   tags: z.array(z.object({ name: z.string(), date: z.string().nullable() })),
   /** True for a list that was not read to its end. */
   partial: z.object({ releases: z.boolean(), tags: z.boolean() }),
@@ -34,6 +36,7 @@ export function snapshotOf(found: Found, checkedAt: string): Snapshot {
       tag,
       publishedAt,
     })),
+    aside: found.aside?.id ?? null,
     tags: found.tags.map(({ name, date }) => ({ name, date })),
     partial: {
       releases: found.unread.releases !== null,
@@ -42,41 +45,62 @@ export function snapshotOf(found: Found, checkedAt: string): Snapshot {
   };
 }
 
-/** The oldest of these dates, in ms; Infinity when there is none. */
-const oldest = (dates: Array<string | null>) =>
-  dates.reduce((a, d) => d === null ? a : Math.min(a, Date.parse(d)), Infinity);
+/**
+ * The entries of `now` that `before` lacks. When `before` was not read to its
+ * end, one it lacks may only have been further down than was read then. Dates
+ * can't tell, since GitHub's order is not that of the dates it shows, but
+ * places can: an entry above the last one read then was not there. Below that,
+ * only one made after that check (`later`) is surely new.
+ */
+function unseen<T>(
+  before: { keys: Array<string | number>; partial: boolean },
+  now: { list: T[]; partial: boolean },
+  key: (entry: T) => string | number,
+  later: (entry: T) => boolean,
+): T[] {
+  const seen = new Set(before.keys);
+  if (!before.partial) return now.list.filter((e) => !seen.has(key(e)));
+  const places = new Map(now.list.map((e, i) => [key(e), i]));
+  const last = before.keys.findLast((k) => places.has(k));
+  // With none of them left in a list that goes on, all of it is above them.
+  const end = last !== undefined
+    ? places.get(last)!
+    : now.partial
+    ? Infinity
+    : -1;
+  return now.list.filter((e, i) => !seen.has(key(e)) && (i < end || later(e)));
+}
 
 /**
- * The releases and tags in `found` that `before` lacks. When `before` was not
- * read to its end, one it lacks may only have been too old to be read then, so
- * it counts only if it is dated after the oldest one read, or was made after
- * that check. A new tag with a new release of the same name is left to the
- * release.
+ * The releases and tags in `found` that `before` lacks. A new tag with a new
+ * release of the same name is left to the release.
  */
 export function newSince(
   before: Snapshot,
   found: Found,
 ): { releases: Release[]; tags: Tag[] } {
-  const checked = Date.parse(before.checkedAt);
-  const ids = new Set(before.releases.map((r) => r.id));
-  const releaseFloor = before.partial.releases
-    ? oldest(before.releases.map((r) => r.publishedAt))
-    : -Infinity;
-  const releases = found.releases.filter((r) =>
-    !ids.has(r.id) &&
-    (!before.partial.releases || Date.parse(r.publishedAt) > releaseFloor)
-  );
-  const names = new Set(before.tags.map((t) => t.name));
-  const tagFloor = before.partial.tags
-    ? oldest(before.tags.map((t) => t.date))
-    : -Infinity;
+  const later = (date: string | null) =>
+    date !== null && Date.parse(date) > Date.parse(before.checkedAt);
+  const { aside } = found;
+  const releases = unseen(
+    {
+      keys: before.releases.map((r) => r.id),
+      partial: before.partial.releases,
+    },
+    { list: found.releases, partial: found.unread.releases !== null },
+    (r) => r.id,
+    (r) => later(r.publishedAt),
+  ).filter((r) => r.id !== before.aside);
+  if (
+    aside && aside.id !== before.aside && later(aside.publishedAt) &&
+    !before.releases.some((r) => r.id === aside.id)
+  ) releases.unshift(aside);
   const released = new Set(releases.map((r) => r.tag));
-  const after = (date: string | null, floor: number) =>
-    date !== null && Date.parse(date) > floor;
-  const tags = found.tags.filter((t) =>
-    !names.has(t.name) && !released.has(t.name) &&
-    (!before.partial.tags || after(t.date, tagFloor) ||
-      after(t.taggedAt, checked))
-  );
+  const tags = unseen(
+    { keys: before.tags.map((t) => t.name), partial: before.partial.tags },
+    { list: found.tags, partial: found.unread.tags !== null },
+    (t) => t.name,
+    (t) => later(t.taggedAt),
+  ).filter((t) => !released.has(t.name));
   return { releases, tags };
 }

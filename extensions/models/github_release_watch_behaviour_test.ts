@@ -180,6 +180,7 @@ function fakeGh(fake: Fake) {
 
 class Store {
   files = new Map<string, Uint8Array>();
+  logs: string[] = [];
   results: Array<Record<string, unknown>> = [];
   failResult = false;
 }
@@ -199,6 +200,10 @@ async function check(
         if (store.failResult) return Promise.reject(new Error("disk full"));
         store.results.push(data);
         return Promise.resolve({ name });
+      },
+      logger: {
+        info: (message, values) =>
+          store.logs.push(`${message} ${JSON.stringify(values)}`),
       },
       modelType: "t",
       modelId: "m",
@@ -540,6 +545,72 @@ Deno.test("AC3: an old release that slides into a partial list is not new", asyn
   assertEquals(item.newReleases.map((r) => r.tag), ["fresh"]);
 });
 
+// GitHub's lists are not in the order of the dates they show, so an entry
+// further down can be newer than ones above it.
+const jumbled = (i: number) =>
+  new Date(Date.UTC(2026, 0, 1) - ((i * 37) % 250) * 86_400_000).toISOString();
+
+Deno.test("AC3: old entries left unread by a short check are not new in a longer one", async () => {
+  const tags = Array.from(
+    { length: 250 },
+    (_, i) => ({ name: `t${i}`, date: jumbled(i) }),
+  );
+  const releases = Array.from(
+    { length: 250 },
+    (_, i) => ({ id: i + 1, tag: `r${i}`, published: jumbled(i) }),
+  );
+  for (const lists of [{ tags }, { releases }, { tags, releases }]) {
+    const store = new Store();
+    const short = await check({ ...lists, slow: 3_100 }, store);
+    assert(short.item.partial.tags || short.item.partial.releases);
+    const long = await check(lists, store);
+    assertEquals(long.item.partial, { releases: false, tags: false });
+    assertEquals(long.item.newTags, []);
+    assertEquals(long.item.newReleases, []);
+  }
+});
+
+Deno.test("AC3: after a short check, one that is new is still found, whatever its date", async () => {
+  const tags = Array.from(
+    { length: 250 },
+    (_, i) => ({ name: `t${i}`, date: jumbled(i) }),
+  );
+  const store = new Store();
+  await check({ tags, slow: 3_100 }, store);
+  const added = { name: "added", date: "2001-01-01T00:00:00Z" };
+  const { item } = await check({
+    tags: [...tags.slice(0, 40), added, ...tags.slice(40)],
+  }, store);
+  assertEquals(item.newTags.map((t) => t.tag), ["added"]);
+});
+
+Deno.test("AC3: after a short check, more new tags than are read are all new", async () => {
+  const old = Array.from(
+    { length: 150 },
+    (_, i) => ({ name: `t${i}`, date: jumbled(i) }),
+  );
+  const store = new Store();
+  await check({ tags: old, slow: 3_100 }, store);
+  const added = Array.from(
+    { length: 320 },
+    (_, i) => ({ name: `n${i}`, date: "2026-12-01T00:00:00Z" }),
+  );
+  const { item } = await check({ tags: [...added, ...old] }, store);
+  assertEquals(item.newTags.length, 300);
+});
+
+Deno.test("AC3: a release published last but made too long ago to be read is the latest, and new once", async () => {
+  const store = new Store();
+  await check({ releases: many(450) }, store);
+  const late = { id: 9_999, tag: "late", published: "2099-01-01T00:00:00Z" };
+  const { item } = await check({ releases: many(450), latest: late }, store);
+  assertEquals(item.latest?.tag, "late");
+  assertEquals(item.newReleases.map((r) => r.tag), ["late"]);
+  // Kept as seen, so it is not new again even with the clock it was given.
+  const again = await check({ releases: many(450), latest: late }, store);
+  assertEquals(again.item.newReleases, []);
+});
+
 Deno.test("AC3: a tag made after a partial check is new even on an old commit", async () => {
   const store = new Store();
   const tags = Array.from({ length: 350 }, (_, i) => ({
@@ -714,10 +785,37 @@ Deno.test("the whole run stops at 7 seconds, and keeps nothing", async () => {
   assertEquals(store.results.length, 0);
 });
 
-Deno.test("no new page is asked for after 4 seconds, and the answer says the list is partial", async () => {
+Deno.test("no new page is asked for after 3 seconds, and the answer says the list is partial", async () => {
   const { item, text } = await check({ releases: many(250), slow: 2_100 });
   assertEquals(item.partial.releases, true);
   assertStringIncludes(text, "Only the newest 200 of 250 releases were read.");
+});
+
+Deno.test("AC4: what gh or GitHub said is one safe line in the error too", async () => {
+  const nasty = "bad\u001b[31m\ngateway " + "<p>".repeat(500);
+  for (
+    const fake of [
+      { fail: { stderr: nasty } },
+      { fail: graphqlError("OTHER", nasty) },
+      { releases: [R1], compare: { stderr: nasty } },
+    ] as Fake[]
+  ) {
+    const error = await assertRejects(
+      () => check(fake),
+      Error,
+      "bad[31m gateway",
+    );
+    assert(error.message.length < 400, error.message);
+  }
+});
+
+Deno.test("a check logs what it reads and what it kept", async () => {
+  const store = new Store();
+  await check({ releases: [R1] }, store);
+  assertEquals(store.logs, [
+    'Checking {repo} {"repo":"acme/widgets"}',
+    'Kept the check of {repo} {"repo":"acme/widgets"}',
+  ]);
 });
 
 // ---- AC5: nothing is changed on GitHub -----------------------------------

@@ -34,7 +34,8 @@ Good to know:
   row and the second answer says nothing is new.
 - **A repository that was renamed keeps its history.** A tag that was moved is not new.
 - **At most 300 releases and 300 tags are read**, the newest first, and fewer when GitHub is
-  slow; the answer says when that happens. A plain tag put on a very old commit can then be missed.
+  slow; the answer says when that happens. A plain tag put on a very old commit, or a release
+  drafted long before it was published, can then be missed.
 - If GitHub takes more than 7 seconds, the run fails and that check is not kept.
 
 ## For the builder

@@ -5,6 +5,7 @@
  * @module
  */
 import type { Gh, GhResult } from "./cli.ts";
+import { clean } from "./text.ts";
 
 /** One published release, as GitHub has it. */
 export interface Release {
@@ -38,7 +39,11 @@ export interface Found {
   repo: string;
   /** The default branch and its newest commit; null for an empty repository. */
   head: { branch: string; sha: string; date: string } | null;
+  /** The releases read, in GitHub's order, which is not that of their dates. */
   releases: Release[];
+  /** GitHub's own latest release, when it is not among those read. */
+  aside: Release | null;
+  /** The tags read, in GitHub's order, which is not that of their dates. */
   tags: Tag[];
   latest: { release: Release } | { tag: Tag } | null;
   latestFull: Release | null;
@@ -63,7 +68,7 @@ export interface NotRead {
 /** The time limit of one run's gh calls together. */
 export const LIMIT_MS = 7_000;
 /** After this long, no further page of releases or tags is asked for. */
-export const LAST_PAGE_MS = 4_000;
+export const LAST_PAGE_MS = 3_000;
 /** The most pages of 100 releases, and of 100 tags, one run reads. */
 export const MAX_PAGES = 3;
 
@@ -130,7 +135,8 @@ class Unavailable extends Error {
 
 /** What gh said when it failed. */
 function said(r: GhResult): string {
-  return (r.stderr || r.stdout).trim() || `gh stopped with exit code ${r.code}`;
+  return clean(r.stderr || r.stdout, 300) ||
+    `gh stopped with exit code ${r.code}`;
 }
 
 /** Calls gh within what is left of the run's time. */
@@ -184,8 +190,10 @@ async function ask(
     // Not JSON: say what gh said, below.
   }
   const errors = Array.isArray(body?.errors) ? body.errors : [];
-  const messages = errors.map((e) => e.message ?? e.type ?? "").filter(Boolean)
-    .join("; ");
+  const messages = clean(
+    errors.map((e) => e.message ?? e.type ?? "").filter(Boolean).join("; "),
+    300,
+  );
   if (errors.some((e) => e.type === "NOT_FOUND")) {
     throw new Unavailable("not-found", messages);
   }
@@ -333,7 +341,10 @@ export async function readRepository(
       sha: defaultBranchRef.target.oid,
       date: defaultBranchRef.target.committedDate,
     };
-    const release = newest(releases);
+    const githubs = published(latestRelease);
+    const aside = releases.some((r) => r.id === githubs?.id) ? null : githubs;
+    const all = aside ? [...releases, aside] : releases;
+    const release = newest(all);
     const tag = release ? null : newestTag(tags);
     const latest = release ? { release } : tag ? { tag } : null;
     return {
@@ -342,10 +353,10 @@ export async function readRepository(
       repo: nameWithOwner,
       head,
       releases,
+      aside,
       tags,
       latest,
-      latestFull: newest(releases.filter((r) => !r.prerelease)) ??
-        published(latestRelease),
+      latestFull: newest(all.filter((r) => !r.prerelease)),
       commitsSince: latest && head
         ? await countSince(
           t,
