@@ -37,7 +37,7 @@ Good to know:
   slow; the answer says when that happens. What is new beyond those read can then be missed:
   when more appear between two checks than one check reads, or with a plain tag put on a very
   old commit or a release drafted long before it was published. If every tag or release read
-  that time has been deleted since, old ones can be called new.
+  that time has been deleted or moved since, old ones can be called new.
 - If GitHub takes more than 7 seconds, the run fails and that check is not kept.
 
 ## For the builder

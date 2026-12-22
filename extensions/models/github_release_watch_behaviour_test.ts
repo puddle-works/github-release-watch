@@ -632,6 +632,50 @@ Deno.test("AC3: a moved tag at the end of a short check makes nothing old new", 
   assertEquals(item.newTags, []);
 });
 
+// GitHub places an annotated tag by when it was made, so one made again on the
+// same commit moves although its commit's date stays.
+Deno.test("AC3: an annotated tag made again on the same commit marks no place", async () => {
+  const tags: FakeTag[] = Array.from(
+    { length: 400 },
+    (_, i) => ({ name: `t${i}`, date: jumbled(i) }),
+  );
+  const annotated = (i: number, tagged: string): FakeTag => ({
+    name: `t${i}`,
+    date: jumbled(i),
+    kind: "annotated",
+    tagged,
+  });
+
+  // t299 was the last tag read; made again, it stands first.
+  tags[299] = annotated(299, "2025-06-01T00:00:00Z");
+  const up = new Store();
+  await check({ tags }, up);
+  const added = { name: "added", date: "2026-11-01T00:00:00Z" };
+  const hidden = await check({
+    tags: [
+      annotated(299, "2026-12-01T00:00:00Z"),
+      added,
+      ...tags.filter((t) => t.name !== "t299"),
+    ],
+  }, up);
+  assertEquals(hidden.item.newTags.map((t) => t.tag), ["added"]);
+
+  // t99 was the last tag read; now a plain tag, it stands further down.
+  tags[99] = annotated(99, "2025-12-01T00:00:00Z");
+  const down = new Store();
+  const short = await check({ tags, slow: 3_100 }, down);
+  assert(short.item.partial.tags);
+  const rest = tags.filter((t) => t.name !== "t99");
+  const old = await check({
+    tags: [
+      ...rest.slice(0, 250),
+      { name: "t99", date: jumbled(99) },
+      ...rest.slice(250),
+    ],
+  }, down);
+  assertEquals(old.item.newTags, []);
+});
+
 Deno.test("AC3: after a full check, a release only GitHub's Latest shows is new, whatever this computer's clock says", async () => {
   const store = new Store();
   await check({ releases: [R1] }, store);

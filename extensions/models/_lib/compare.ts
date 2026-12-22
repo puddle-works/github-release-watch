@@ -17,7 +17,11 @@ export const SnapshotSchema = z.object({
   ),
   /** The number of a release seen outside that list: GitHub's own latest. */
   aside: z.number().nullable(),
-  tags: z.array(z.object({ name: z.string(), date: z.string().nullable() })),
+  tags: z.array(z.object({
+    name: z.string(),
+    date: z.string().nullable(),
+    taggedAt: z.string().nullable(),
+  })),
   /** True for a list that was not read to its end. */
   partial: z.object({ releases: z.boolean(), tags: z.boolean() }),
 });
@@ -37,7 +41,11 @@ export function snapshotOf(found: Found, checkedAt: string): Snapshot {
       publishedAt,
     })),
     aside: found.aside?.id ?? null,
-    tags: found.tags.map(({ name, date }) => ({ name, date })),
+    tags: found.tags.map(({ name, date, taggedAt }) => ({
+      name,
+      date,
+      taggedAt,
+    })),
     partial: {
       releases: found.unread.releases !== null,
       tags: found.unread.tags !== null,
@@ -101,14 +109,18 @@ export function newSince(
     !before.releases.some((r) => r.id === aside.id)
   ) releases.unshift(aside);
   const released = new Set(releases.map((r) => r.tag));
-  const dates = new Map(before.tags.map((t) => [t.name, t.date]));
+  const kept = new Map(before.tags.map((t) => [t.name, t]));
   const tags = unseen(
     { keys: before.tags.map((t) => t.name), partial: before.partial.tags },
     { list: found.tags, partial: found.unread.tags !== null },
     (t) => t.name,
     (t) => later(t.taggedAt),
-    // GitHub places a tag by its commit's date.
-    (t) => dates.get(t.name) === t.date,
+    // GitHub places an annotated tag by when it was made, and a plain one by
+    // its commit's date.
+    (t) => {
+      const was = kept.get(t.name);
+      return was?.date === t.date && was.taggedAt === t.taggedAt;
+    },
   ).filter((t) => !released.has(t.name));
   return { releases, tags };
 }
