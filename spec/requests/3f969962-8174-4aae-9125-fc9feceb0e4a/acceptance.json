@@ -1,0 +1,112 @@
+{
+  "criteria": [
+    {
+      "id": "AC1",
+      "tests": [
+        "AC1: answers the latest release's tag and date and the commits since",
+        "AC1: with no releases, the latest tag and its commit's date",
+        "AC1: a newest prerelease is marked, with the latest full release named",
+        "AC1: the newest published release wins, whatever order they were made in",
+        "AC1: a draft release is never the latest",
+        "AC1: a full release older than the pages read is taken from GitHub's Latest",
+        "AC1: the count is ahead_by, which is not capped as total_commits is",
+        "AC1: a release whose commit is gone or shares no history can't be counted",
+        "AC3: a release published last but made too long ago to be read is the latest, and new once",
+        "the recipe answers both agreed phrases"
+      ],
+      "manual": [
+        {
+          "check": "Carried from round 1: ran the recipe workflow with real gh in a throwaway swamp repo. puddle-works/puddleworks-capture: v2026.10.29.1, published 2026-10-30, 265 commits on main since. swamp-club/slackwater: has no releases or tags today, so it gave the AC2 answer.",
+          "by": "independent reviewer",
+          "passed": true
+        },
+        {
+          "check": "Carried from round 2, real gh through the run method, not the workflow: puddle-works/puddleworks-capture gave v2026.10.29.1, published 2026-10-30, 265 commits on main since; kubernetes/kubernetes, grafana/grafana and python/cpython each gave a latest release or tag and a count.",
+          "by": "independent reviewer",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "AC2",
+      "tests": [
+        "AC2: no releases and no tags says so with the latest commit's date",
+        "AC2: an empty repository has no commits"
+      ],
+      "manual": [
+        {
+          "check": "Carried from round 1: recipe workflow on swamp-club/slackwater: 'No releases or tags yet. The latest commit on main of swamp-club/slackwater is from 2026-11-11.'",
+          "by": "independent reviewer",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "AC3",
+      "tests": [
+        "AC3: a second check lists the releases and tags since the first",
+        "AC3: a check with nothing new says so",
+        "AC3: a first release after a check that found none is new",
+        "AC3: a draft published in between is new, a tag that moved is not",
+        "AC3: an old release that slides into a partial list is not new",
+        "AC3: old entries left unread by a short check are not new in a longer one",
+        "AC3: after a short check, one that is new is still found, whatever its date",
+        "AC3: after a short check, more new tags than are read are all new",
+        "AC3: a moved tag at the end of a short check hides nothing new",
+        "AC3: a moved tag at the end of a short check makes nothing old new",
+        "AC3: an annotated tag made again on the same commit marks no place",
+        "AC3: after a full check, a release only GitHub's Latest shows is new, whatever this computer's clock says",
+        "AC3: a release published last but made too long ago to be read is the latest, and new once",
+        "AC3: a tag made after a partial check is new even on an old commit",
+        "AC3: a run whose answer could not be written does not use up what is new"
+      ],
+      "manual": [
+        {
+          "check": "Round 4, real gh through runWith, snapshotOf and newSince, first page calls of the first check delayed 3.1 s, second check at normal speed: git/git, python/cpython, kubernetes/kubernetes and grafana/grafana (100 then 300 tags; 100 then 200 releases for the last two): nothing listed as new.",
+          "by": "independent reviewer",
+          "passed": true
+        },
+        {
+          "check": "Carried from round 3: fake gh through the run method, 400 tags. The last tag a partial check read, moved to a newer commit: the new lightweight tag was listed. Moved to an older commit after a 100-tag check: no old tag was listed.",
+          "by": "independent reviewer",
+          "passed": true
+        },
+        {
+          "check": "Round 3's failed check, run again in round 4: fake gh through the run method, 400 tags. The last tag a partial check read, an annotated one, made again on the same commit and moved to the top: the new lightweight tag was listed. Replaced by a plain tag on the same commit and moved down after a 100-tag check: no old tag was listed.",
+          "by": "independent reviewer",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "AC4",
+      "tests": [
+        "AC4: a repository that does not exist is reported, and nothing is kept",
+        "AC4: a repository gh may not read is reported with GitHub's reason",
+        "AC4: when gh itself fails, the run fails with what gh said and keeps nothing",
+        "AC4: what gh or GitHub said is one safe line in the error too",
+        "AC4: a commit count that isn't JSON is a clear, safe error"
+      ],
+      "manual": [
+        {
+          "check": "Carried from round 1: recipe workflow on a repository that does not exist: said so, exit 0, and swamp data list showed no snapshot for it.",
+          "by": "independent reviewer",
+          "passed": true
+        }
+      ]
+    },
+    {
+      "id": "AC5",
+      "tests": [
+        "AC5: every gh call is a GraphQL query or a plain GET"
+      ],
+      "manual": [
+        {
+          "check": "Carried from round 3: read _lib/read.ts: two GraphQL queries sent with -f and one REST GET without flags. The round 4 change does not touch it and adds no gh call.",
+          "by": "independent reviewer",
+          "passed": true
+        }
+      ]
+    }
+  ]
+}

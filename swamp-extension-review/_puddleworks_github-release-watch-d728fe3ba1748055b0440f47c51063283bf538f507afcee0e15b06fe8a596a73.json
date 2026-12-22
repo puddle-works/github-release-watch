@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/github-release-watch",
+  "version": "2026.12.22.1",
+  "reviewedAt": "2026-12-22T12:22:08Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "Carried from round 3: no settings, no token read or passed; gh uses its own sign-in. The round 4 change adds no credential or home path."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "Carried from round 3: info on entry and when the check is kept, with structured placeholders and a cleaned repo name (tested)."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "Carried from round 3: gh failures and a commit count that is not JSON give one cleaned line, before any write (tested)."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "61 of 61 pass. E1's gap is closed: one test covers an annotated tag made again on the same commit and one replaced by a plain tag. Its two cases give wrong answers on the round 3 commit and right ones here. F1 and F2 (low) have no test."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Carried from round 3: the answer is written before the snapshot, so a failed write does not use up what is new (tested)."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "E1 fixed: a tag marks the boundary only when its commit's date and its tagger's date are both unchanged, which matches GitHub's measured order. In 1,500 simulated pairs of checks where only tags already read changed, no old tag was called new. Low, older than this change: F1, an old tag that was never read is called new when it is moved to the top; F2, a new plain tag at the very end of what is read can be missed."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Carried from round 3: the gh child is killed at the limit and its timer cleared; no temporary files, no cloud resources."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "E2 fixed: the README says deleted or moved. The change adds no real identifiers. F1 (low): 'A tag that was moved is not new' does not hold for a tag no check had read. Carried: the spec link is a 127.0.0.1 address that readers can't open; it exposes nothing."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "SnapshotSchema gains taggedAt, a nullable string, and snapshotOf writes it for every tag; plain z.object, no passthrough. format stays 1, which is fine before the first release."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "Carried from round 3: result: infinite, 20 versions; snapshot: infinite, 100 versions per repository."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Carried from round 3: one read-only run method; it manages no resource."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "na",
+      "note": "Carried from round 3: no mutating method. repo is validated before gh is called (tested)."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "Carried from round 3: one result and one snapshot-<repository id>; no collision."
+    },
+    {
+      "id": "data-access",
+      "verdict": "pass",
+      "note": "Carried from round 3: uses dataRepository.getContent on purpose, since readResource resolves vault references; the bytes are parsed against SnapshotSchema."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "na",
+      "note": "Carried from round 3: first version."
+    }
+  ]
+}
