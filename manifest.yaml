@@ -4,9 +4,10 @@ version: "2026.12.22.1"
 description: "For one GitHub repository, report its latest release (or its latest tag when it has no releases), how many commits are on the default branch since, and which releases and tags are new since the previous check of the same repository."
 repository: "https://github.com/puddle-works/github-release-watch"
 license: MIT
-visibility: private
+visibility: public
 labels:
   - puddlerouter-recipe
+  - effects-read
 additionalFiles:
   - README.md
   - LICENSE
