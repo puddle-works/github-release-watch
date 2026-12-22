@@ -301,8 +301,13 @@ async function countSince(
     if (/\(HTTP 404\)/.test(r.stderr)) return null;
     throw new Error(`gh could not count the commits of ${repo}: ${said(r)}`);
   }
-  // Not total_commits, which GitHub stops at 10000.
-  const count = JSON.parse(r.stdout).ahead_by;
+  let count: unknown;
+  try {
+    // Not total_commits, which GitHub stops at 10000.
+    count = JSON.parse(r.stdout).ahead_by;
+  } catch {
+    throw new Error(`gh could not count the commits of ${repo}: ${said(r)}`);
+  }
   return typeof count === "number" ? count : null;
 }
 

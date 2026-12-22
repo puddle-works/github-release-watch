@@ -599,6 +599,48 @@ Deno.test("AC3: after a short check, more new tags than are read are all new", a
   assertEquals(item.newTags.length, 300);
 });
 
+Deno.test("AC3: a moved tag at the end of a short check hides nothing new", async () => {
+  const tags = Array.from(
+    { length: 400 },
+    (_, i) => ({ name: `t${i}`, date: jumbled(i) }),
+  );
+  const store = new Store();
+  await check({ tags }, store);
+  // t299 was the last tag read; it now stands first, on a newer commit.
+  const moved = { name: "t299", date: "2026-12-01T00:00:00Z" };
+  const added = { name: "added", date: "2026-11-01T00:00:00Z" };
+  const { item } = await check({
+    tags: [moved, added, ...tags.filter((t) => t.name !== "t299")],
+  }, store);
+  assertEquals(item.newTags.map((t) => t.tag), ["added"]);
+});
+
+Deno.test("AC3: a moved tag at the end of a short check makes nothing old new", async () => {
+  const tags = Array.from(
+    { length: 400 },
+    (_, i) => ({ name: `t${i}`, date: jumbled(i) }),
+  );
+  const store = new Store();
+  const short = await check({ tags, slow: 3_100 }, store);
+  assert(short.item.partial.tags);
+  // t99 was the last tag read; it now stands further down, on an older commit.
+  const rest = tags.filter((t) => t.name !== "t99");
+  const moved = { name: "t99", date: "2001-01-01T00:00:00Z" };
+  const { item } = await check({
+    tags: [...rest.slice(0, 250), moved, ...rest.slice(250)],
+  }, store);
+  assertEquals(item.newTags, []);
+});
+
+Deno.test("AC3: after a full check, a release only GitHub's Latest shows is new, whatever this computer's clock says", async () => {
+  const store = new Store();
+  await check({ releases: [R1] }, store);
+  // Published after that check, but dated before this computer's time.
+  const late = { id: 9_999, tag: "late", published: "2026-11-30T00:00:00Z" };
+  const { item } = await check({ releases: many(450), latest: late }, store);
+  assert(item.newReleases.some((r) => r.tag === "late"));
+});
+
 Deno.test("AC3: a release published last but made too long ago to be read is the latest, and new once", async () => {
   const store = new Store();
   await check({ releases: many(450) }, store);
@@ -807,6 +849,18 @@ Deno.test("AC4: what gh or GitHub said is one safe line in the error too", async
     );
     assert(error.message.length < 400, error.message);
   }
+});
+
+Deno.test("AC4: a commit count that isn't JSON is a clear, safe error", async () => {
+  await assertRejects(
+    () =>
+      check({
+        releases: [R1],
+        compare: { code: 0, stdout: "<html>\u001b[31m\noops" },
+      }),
+    Error,
+    "could not count the commits of acme/widgets: <html>[31m oops",
+  );
 });
 
 Deno.test("a check logs what it reads and what it kept", async () => {

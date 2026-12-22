@@ -50,17 +50,21 @@ export function snapshotOf(found: Found, checkedAt: string): Snapshot {
  * end, one it lacks may only have been further down than was read then. Dates
  * can't tell, since GitHub's order is not that of the dates it shows, but
  * places can: an entry above the last one read then was not there. Below that,
- * only one made after that check (`later`) is surely new.
+ * only one made after that check (`later`) is surely new. An entry that has
+ * moved since (not `stayed`) marks no place.
  */
 function unseen<T>(
   before: { keys: Array<string | number>; partial: boolean },
   now: { list: T[]; partial: boolean },
   key: (entry: T) => string | number,
   later: (entry: T) => boolean,
+  stayed: (entry: T) => boolean = () => true,
 ): T[] {
   const seen = new Set(before.keys);
   if (!before.partial) return now.list.filter((e) => !seen.has(key(e)));
-  const places = new Map(now.list.map((e, i) => [key(e), i]));
+  const places = new Map(
+    now.list.flatMap((e, i) => stayed(e) ? [[key(e), i] as const] : []),
+  );
   const last = before.keys.findLast((k) => places.has(k));
   // With none of them left in a list that goes on, all of it is above them.
   const end = last !== undefined
@@ -92,15 +96,19 @@ export function newSince(
     (r) => later(r.publishedAt),
   ).filter((r) => r.id !== before.aside);
   if (
-    aside && aside.id !== before.aside && later(aside.publishedAt) &&
+    aside && aside.id !== before.aside &&
+    (!before.partial.releases || later(aside.publishedAt)) &&
     !before.releases.some((r) => r.id === aside.id)
   ) releases.unshift(aside);
   const released = new Set(releases.map((r) => r.tag));
+  const dates = new Map(before.tags.map((t) => [t.name, t.date]));
   const tags = unseen(
     { keys: before.tags.map((t) => t.name), partial: before.partial.tags },
     { list: found.tags, partial: found.unread.tags !== null },
     (t) => t.name,
     (t) => later(t.taggedAt),
+    // GitHub places a tag by its commit's date.
+    (t) => dates.get(t.name) === t.date,
   ).filter((t) => !released.has(t.name));
   return { releases, tags };
 }
